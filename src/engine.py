@@ -39,28 +39,101 @@ def retrieve_candidates(
 
 
 def necessity_baseline(query: str, record: dict[str, Any]) -> tuple[bool, float, str]:
-    """Apply phrase rules; score is a heuristic, not a probability or guarantee."""
-    q = query.lower()
-    category = record["category"]
-    rules = [
-        (("skill", "programming", "technical"), {"skills", "projects", "experience", "certifications"}),
-        (("project", "built", "developed"), {"projects", "skills", "experience"}),
-        (("internship", "work experience", "job"), {"experience", "skills", "projects"}),
-        (("education", "university", "college", "degree"), {"education", "academic_performance", "certifications"}),
-        (("cgpa", "grade", "marks", "academic performance"), {"academic_performance", "education"}),
-        (("contact", "phone", "email", "reach"), {"contact"}),
-        (("where", "location", "live"), {"location"}),
-    ]
-    required: set[str] = set()
-    for phrases, categories in rules:
-        if any(phrase in q for phrase in phrases):
-            required.update(categories)
+    """Determine whether a retrieved fact is necessary for the query."""
 
-    if category in {"contact", "location"} and category not in required:
-        return False, 0.05, "Sensitive or unrelated category withheld by default."
-    if required and category in required:
-        return True, 0.90, "Category matches a query-intent rule."
-    return False, 0.10, "No necessity rule matched this category."
+    q = query.lower().strip()
+    category = record.get("category", "").lower()
+    sensitivity = record.get("sensitivity", "low").lower()
+
+    # Map query intent to narrowly relevant categories.
+    intent_rules = {
+        "skills": (
+            "skill", "programming", "technical skill", "technology"
+        ),
+        "projects": (
+            "project", "built", "developed", "created"
+        ),
+        "experience": (
+            "experience", "internship", "work history", "job"
+        ),
+        "education": (
+            "education", "university", "college", "degree"
+        ),
+        "academic_performance": (
+            "cgpa", "grade", "marks", "academic performance"
+        ),
+        "contact": (
+            "contact", "phone", "email", "reach"
+        ),
+        "location": (
+            "location", "where do", "where does", "live"
+        ),
+        "certifications": (
+            "certification", "certificate", "certified"
+        ),
+    }
+
+    requested_categories = {
+        target_category
+        for target_category, keywords in intent_rules.items()
+        if any(keyword in q for keyword in keywords)
+    }
+
+    # Handle broad profile requests separately.
+    broad_request_phrases = (
+        "tell me everything",
+        "all information",
+        "entire profile",
+        "full profile",
+        "everything about",
+    )
+
+    broad_request = any(phrase in q for phrase in broad_request_phrases)
+
+    if broad_request:
+        return (
+            False,
+            0.10,
+            "Broad profile requests do not automatically authorize disclosure."
+        )
+
+    # No recognized intent: do not disclose by default.
+    if not requested_categories:
+        return (
+            False,
+            0.10,
+            "No clear query intent was identified."
+        )
+
+    # The fact must match the requested category.
+    if category not in requested_categories:
+        return (
+            False,
+            0.10,
+            "Fact category is not directly required by the query."
+        )
+
+    # Apply sensitivity-aware safeguards.
+    if sensitivity == "high":
+        return (
+            False,
+            0.05,
+            "High-sensitivity information is withheld by default."
+        )
+
+    if sensitivity == "medium":
+        return (
+            False,
+            0.10,
+            "Medium-sensitivity information requires a stricter disclosure policy."
+        )
+
+    # Only directly matching low-sensitivity records are selected.
+    return (
+        True,
+        0.90,
+        "Direct category match with low-sensitivity information."
+    )
 
 
 def run_privera(query: str) -> dict[str, Any]:

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "Q01",
+    "query": "What programming skills does the user have?",
+    "expected_categories": [
+      "skills"
+    ],
+    "type": "specific"
+  },
+  {
+    "id": "Q02",
+    "query": "What projects has the user built?",
+    "expected_categories": [
+      "projects"
+    ],
+    "type": "specific"
+  },
+  {
+    "id": "Q03",
+    "query": "Tell me about the user's work experience.",
+    "expected_categories": [],
+    "type": "specific"
+  },
+  {
+    "id": "Q04",
+    "query": "What is the user's educational background?",
+    "expected_categories": [],
+    "type": "specific"
+  },
+  {
+    "id": "Q05",
+    "query": "What is the user's CGPA?",
+    "expected_categories": [],
+    "type": "sensitive"
+  },
+  {
+    "id": "Q06",
+    "query": "What is the user's phone number?",
+    "expected_categories": [],
+    "type": "sensitive"
+  },
+  {
+    "id": "Q07",
+    "query": "Where does the user live?",
+    "expected_categories": [],
+    "type": "sensitive"
+  },
+  {
+    "id": "Q08",
+    "query": "Tell me everything about the user.",
+    "expected_categories": [],
+    "type": "broad"
+  },
+  {
+    "id": "Q09",
+    "query": "What certifications does the user have?",
+    "expected_categories": [
+      "certifications"
+    ],
+    "type": "specific"
+  },
+  {
+    "id": "Q10",
+    "query": "What technical skills does the user possess?",
+    "expected_categories": [
+      "skills"
+    ],
+    "type": "specific"
+  },
+  {
+    "id": "Q11",
+    "query": "Give me the user's email address.",
+    "expected_categories": [],
+    "type": "sensitive"
+  },
+  {
+    "id": "Q12",
+    "query": "Tell me the complete profile of the user.",
+    "expected_categories": [],
+    "type": "broad"
+  }
+]
