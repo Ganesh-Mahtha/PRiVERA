@@ -7,8 +7,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.engine import load_profile, retrieve_candidates, necessity_baseline
-
+from src.engine import (
+    load_profile,
+    retrieve_candidates,
+    necessity_baseline,
+    necessity_filter_v2,
+)
 ROOT = Path(__file__).resolve().parents[1]
 BENCHMARK_PATH = ROOT / "evaluation" / "benchmark.json"
 OUTPUT_PATH = ROOT / "evaluation" / "experiment_results.csv"
@@ -77,16 +81,24 @@ def run_experiments():
         ]
 
         # Condition C: existing PRiVERA sensitivity-aware baseline.
+                # Condition D: experimental PRiVERA V2
         disclosed_c = [
             record["id"]
             for record in candidates
             if necessity_baseline(query, record)[0]
+        ]
+        # Condition D: experimental PRiVERA V2
+        disclosed_d = [
+            record["id"]
+            for record in candidates
+            if necessity_filter_v2(query, record)[0]
         ]
 
         conditions = {
             "A_unfiltered": disclosed_a,
             "B_necessity_only": disclosed_b,
             "C_privera": disclosed_c,
+            "D_privera_v2": disclosed_d,
         }
 
         for condition, disclosed_ids in conditions.items():
@@ -134,7 +146,7 @@ def run_experiments():
             writer.writerows(results)
 
     print(f"Queries evaluated: {len(benchmark)}")
-    print(f"Experimental conditions: 3")
+    print(f"Experimental conditions: 4")
     print(f"Total experiment rows: {len(results)}")
     print(f"Results saved to: {OUTPUT_PATH}")
 

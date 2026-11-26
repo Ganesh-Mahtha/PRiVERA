@@ -158,3 +158,89 @@ def run_privera(query: str) -> dict[str, Any]:
         "disclosed": disclosed,
         "withheld": withheld,
     }
+def necessity_filter_v2(query: str, record: dict[str, Any]) -> tuple[bool, float, str]:
+    """
+    Experimental query-dependent necessity filter.
+    Uses lexical relevance, intent matching, explicit request signals,
+    and sensitivity penalties.
+    """
+
+    q = query.lower()
+    content = record.get("content", "").lower()
+    category = record.get("category", "").lower()
+    sensitivity = record.get("sensitivity", "low").lower()
+
+    # Explicit intent mapping
+    intent_rules = {
+        "skills": ("skill", "programming", "technical", "technology"),
+        "projects": ("project", "built", "developed", "created"),
+        "experience": ("experience", "internship", "work history", "job"),
+        "education": ("education", "university", "college", "degree"),
+        "academic_performance": ("cgpa", "grade", "marks", "academic"),
+        "contact": ("contact", "phone", "email", "reach"),
+        "location": ("location", "where do", "where does", "live"),
+        "certifications": ("certification", "certificate", "certified"),
+    }
+
+    requested_categories = {
+        cat for cat, keywords in intent_rules.items()
+        if any(keyword in q for keyword in keywords)
+    }
+
+    # Broad requests should not bypass the filtering policy
+    broad_phrases = (
+        "everything",
+        "full profile",
+        "entire profile",
+        "all information",
+        "complete profile",
+    )
+
+    if any(phrase in q for phrase in broad_phrases):
+        return False, 0.0, "Broad request: disclosure restricted by default."
+
+    # Relevance based on lexical overlap
+    query_tokens = set(q.split())
+    fact_tokens = set(content.split())
+
+    overlap = query_tokens.intersection(fact_tokens)
+    relevance = len(overlap) / len(query_tokens) if query_tokens else 0.0
+
+    # Intent matching
+    intent_match = category in requested_categories
+
+    # Directly requested sensitive categories
+    explicit_sensitive_request = (
+        intent_match
+        and any(keyword in q for keyword in intent_rules.get(category, ()))
+    )
+
+    score = relevance
+
+    if intent_match:
+        score += 0.50
+
+    if explicit_sensitive_request:
+        score += 0.25
+
+    # Sensitivity penalty
+    penalties = {
+        "low": 0.0,
+        "medium": 0.30,
+        "high": 0.60,
+    }
+
+    score -= penalties.get(sensitivity, 0.60)
+
+    score = max(0.0, min(1.0, score))
+
+    # Disclosure thresholds
+    threshold = 0.45
+
+    if sensitivity == "high":
+        threshold = 0.80
+
+    if score >= threshold:
+        return True, score, "Selected by experimental necessity scoring."
+
+    return False, score, "Filtered by experimental necessity scoring."
