@@ -244,3 +244,97 @@ def necessity_filter_v2(query: str, record: dict[str, Any]) -> tuple[bool, float
         return True, score, "Selected by experimental necessity scoring."
 
     return False, score, "Filtered by experimental necessity scoring."
+def run_privera_with_policy(
+    query: str,
+    policies: dict[str, str],
+    approved_categories: set[str] | None = None,
+) -> dict[str, Any]:
+    """Apply user-controlled category policies on top of baseline filtering."""
+
+    approved_categories = approved_categories or set()
+    records = load_profile()
+    candidates = retrieve_candidates(query, records)
+
+    intent_rules = {
+        "skills": ("skill", "programming", "technical skill", "technology"),
+        "projects": ("project", "built", "developed", "created"),
+        "experience": ("experience", "internship", "work history", "job"),
+        "education": ("education", "university", "college", "degree"),
+        "academic_performance": ("cgpa", "grade", "marks", "academic performance"),
+        "contact": ("contact", "phone", "email", "reach"),
+        "location": ("location", "where do", "where does", "live"),
+        "certifications": ("certification", "certificate", "certified"),
+    }
+
+    q = query.lower().strip()
+
+    broad_phrases = (
+        "tell me everything",
+        "all information",
+        "entire profile",
+        "full profile",
+        "everything about",
+        "complete profile",
+    )
+
+    broad_request = any(phrase in q for phrase in broad_phrases)
+
+    requested_categories = {
+        category
+        for category, keywords in intent_rules.items()
+        if any(keyword in q for keyword in keywords)
+    }
+
+    disclosed = []
+    withheld = []
+
+    for record in candidates:
+        category = record.get("category", "").lower()
+        policy = policies.get(category, "Default")
+        keep, score, reason = necessity_baseline(query, record)
+
+        if broad_request or not requested_categories:
+            keep = False
+            reason = "Broad or unclear query: disclosure is restricted."
+
+        elif category not in requested_categories:
+            keep = False
+            reason = "Category is not required by the query."
+
+        elif policy == "Block":
+            keep = False
+            reason = "Blocked by the user's privacy policy."
+
+        elif policy == "Ask first":
+            keep = category in approved_categories
+            reason = (
+                "User approved disclosure for this query."
+                if keep
+                else "User approval required before disclosure."
+            )
+
+        elif policy == "Allow":
+            keep = True
+            reason = "Permitted by the user's category policy."
+
+        item = {
+            **record,
+            "necessity_score": score,
+            "decision_reason": reason,
+            "policy": policy,
+        }
+
+        (disclosed if keep else withheld).append(item)
+
+    answer = (
+        " ".join(item["content"] for item in disclosed)
+        if disclosed
+        else "No permitted information is available to answer this query."
+    )
+
+    return {
+        "answer": answer,
+        "candidates": candidates,
+        "disclosed": disclosed,
+        "withheld": withheld,
+    }
